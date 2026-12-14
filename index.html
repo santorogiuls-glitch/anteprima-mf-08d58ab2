@@ -1649,14 +1649,13 @@ function apriVerbale(id, periodico = true, appId = null, conferma = false, recup
   dlg.innerHTML = `<div class="dh"><b>Verbale N° ${numVerbale()} · ${esc(s.cliente)}</b><button class="x" data-chiudi>×</button></div>
   <div class="db verb">
     <div class="vtesta"><small id="vRias" hidden></small>${ripreso ? '<small style="color:var(--ambra)">Bozza ripresa: è tutto come l\'avevi lasciato.</small>' : ''}</div>
-    <div class="vprog" id="vConta"></div>
+    <details class="sez" id="vDati"><summary>✎ ${esc(s.cliente)} <small>testata, tipo e orario già compilati dal giro</small></summary>
     <div class="campi">
       <label class="tutta">Cliente<input value="${esc(s.cliente)}" disabled></label>
       <label class="tutta">Destinazione<input data-i="destinazione" value="${esc(v.destinazione)}"></label>
       <label>Rif.<input data-i="rif" value="${esc(v.rif)}"></label>
       <label>Tecnico<select data-i="tecnico">${TECNICI.map(t => `<option ${t === v.tecnico ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     </div>
-    <div class="vtutto" id="vTuttoBox"></div>
     <span class="lbl">Tipo di intervento</span>
     <div class="chips tipi">${Object.keys(TIPI_INT).map(k => tg('tipi.' + k, TIPI_INT[k])).join('')}</div>
     <input class="campo" data-i="altroTipo" id="altroTipo" placeholder="Altro: quale intervento?" style="display:${v.tipi.altro ? '' : 'none'}">
@@ -1664,6 +1663,9 @@ function apriVerbale(id, periodico = true, appId = null, conferma = false, recup
     <div class="campi ore"><label>Inizio<input type="time" data-i="inizio" value="${v.inizio}"></label>
       <label>Fine<span class="row" style="flex-wrap:nowrap;gap:6px"><input type="time" data-i="fine" id="vFine" value="${v.fine || ''}"><button type="button" class="btn gh sm" id="adesso">Adesso</button></span></label>
       <div class="tutta" id="vTot" style="color:var(--muted);font-size:14px">La fine si mette da sola quando chiudi.</div></div>
+    </details>
+    <div class="vprog" id="vConta"></div>
+    <div class="vtutto" id="vTuttoBox"></div>
     ${modoRec ? `<div class="vavviso">↻ <span><b>Verbale di recupero${aperti[0].n ? ' del verbale N° ' + esc(aperti[0].n) : ''}:</b> solo ${aperti.length === 1 ? 'il presidio rimasto aperto' : 'i ' + aperti.length + ' presidi rimasti aperti'} (${aperti.map(x => `${esc(x.sigla)}: ${esc(x.motivo)}`).join(', ')}).</span></div>` : (D.recuperi || []).filter(x => x.stato === 'aperto' && x.sede === s.id).length ? `<div class="vavviso">⚠️ <span><b>Rimasto da fare dall'altra visita:</b> ${(D.recuperi || []).filter(x => x.stato === 'aperto' && x.sede === s.id).map(x => `${esc(x.sigla)} (${esc(x.motivo)})`).join(', ')}</span></div>` : ''}
     <div id="vSez">${sezioniHtml()}</div>
     ${rqSede.length ? `<span class="lbl">Richieste del cliente aperte</span>${rqSede.map(r => `<label class="pres" style="cursor:pointer"><div class="t"><b>${esc(r.testo)}</b><small>Spunta solo se è stata risolta in questa visita</small></div><input type="checkbox" data-rqv="${r.id}" aria-label="Richiesta risolta in questa visita" ${(v.rqOk || []).includes(r.id) ? 'checked' : ''} style="width:26px;height:26px;accent-color:var(--rosso)"></label>`).join('')}` : ''}
@@ -1878,10 +1880,13 @@ function apriVerbale(id, periodico = true, appId = null, conferma = false, recup
     const f = {id: nuovoId('f'), data: tra(0), sede: s.id, cliente: s.cliente, indirizzo: v.destinazione, tecnico: v.tecnico, tipo: tipiTesto(v), verbale: verb.id, n: v.n,
       stato: 'da fatturare', fattura: '', righe: righeDaVerbale(verb, []), nota: ''};
     if (!svoltiN) f.righe = f.righe.filter(x => !/^Controllo periodico/.test(x.desc));   // nessun presidio controllato: il controllo non risulta fatto
-    if (totFL(f) === 0) f.stato = 'compreso';   // solo controllo da contratto: non si fattura
+    // 0 € non vuol dire «compreso»: lo è solo il controllo da contratto. Un lavoro senza voci o senza prezzo resta da fatturare.
+    if (svoltiN && !f.righe.length) f.righe.push({desc: `${f.tipo || 'Intervento'} · prezzo da definire`, qta: 1, euro: 0});
+    if (totFL(f) === 0 && (!svoltiN || f.righe.every(x => /contratto/i.test(x.desc)))) f.stato = 'compreso';
     D.fineLavori.push(f);
     // richiesta di recensione Google: in automatico, al massimo una volta ogni 6 mesi per cliente
-    const chiediRec = D.auto.recensione && svoltiN > 0 && !(s.recensione && giorni(s.recensione) > -183);
+    // il limite vale per il cliente, non per la sede: chi ha più sedi riceve un solo invito
+    const chiediRec = D.auto.recensione && svoltiN > 0 && !D.sedi.some(x => x.cliente === s.cliente && x.recensione && giorni(x.recensione) > -183);
     if (chiediRec) s.recensione = tra(0);
     s.storia.unshift({data: tra(0), testo: `Verbale N° ${v.n} · ${tipiTesto(v)} · ${v.inizio}–${v.fine}${v.note1.trim() ? ` · Note: ${v.note1.trim()}` : ''}${v.note2.trim() ? ` · Note impianti: ${v.note2.trim()}` : ''}`, verbale: verb.id});
     if (chiediRec) s.storia.unshift({data: tra(0), testo: `⭐ Richiesta di recensione Google a ${s.ref}: simulata, non parte (nella versione vera: in automatico, con 2 promemoria)`});
@@ -3204,8 +3209,10 @@ function apriFL(id){
   if (fatto) dlg.querySelector('#riapri').onclick = () => { f.stato = 'da fatturare'; D.fatture = D.fatture.filter(x => x.fl !== f.id); salva(); toast('Rimesso tra i da fatturare'); disegna(); apriFL(id); };
   else blocca(dlg.querySelector('#fatturato'), () => {
     // niente a 0 € diventa fattura: compreso nel contratto = non si fattura; prezzo mancante = prima il prezzo
-    if (totale() === 0) { salvaPrezzi(); const compreso = f.righe.every(r => /contratto/i.test(r.desc)); if (!compreso) { toast('Prezzo mancante: una fattura a 0 € non si emette. Metti prima i prezzi delle voci.'); return false; }
-      f.stato = 'compreso'; salva(); dlg.close(); toast('Compreso nel contratto: non si fattura'); disegna(); return; }
+    if (totale() === 0) { salvaPrezzi(); const compreso = f.righe.length > 0 && f.righe.every(r => /contratto/i.test(r.desc));
+      if (!compreso && !confirm('Il totale è 0 €. È un intervento gratuito o in garanzia?\nOK = chiudi senza fattura · Annulla = metti il prezzo')) { toast('Prezzo mancante: una fattura a 0 € non si emette. Metti prima i prezzi delle voci.'); return false; }
+      f.stato = 'compreso'; if (!compreso) f.nota = [f.nota, 'Senza addebito (gratuito o in garanzia)'].filter(Boolean).join(' · ');
+      salva(); dlg.close(); toast(compreso ? 'Compreso nel contratto: non si fattura' : 'Chiuso senza addebito'); disegna(); return; }
     const scritto = dlg.querySelector('#nFatt').value.trim();
     if (scritto && D.fatture.some(x => String(x.n).toLowerCase() === scritto.toLowerCase() && x.fl !== f.id)) { toast(`Il numero ${scritto} è già stato usato: la numerazione è unica`); return false; }
     if (dlg.querySelector('#bzFisc') && !dlg.querySelector('#bzFisc').checked) { toast('Dati fiscali incompleti: completali, oppure spunta «Emetto lo stesso»'); return false; }
@@ -3945,7 +3952,7 @@ function fzCorsi(){
   <h2>📅 Edizioni in aula · Cogoleto <span class="c">${da.length} da fare</span></h2>
   <div class="zona">${da.map(rigaEd).join('') || '<p class="vuoto">Nessuna edizione in programma.</p>'}</div>
   <h2>Docenti <span class="c">${(D.fz.docenti || []).length} · ruoli da confermare con Masterfire</span></h2>
-  <div class="zona">${(D.fz.docenti || []).map(x => `<div class="riga" style="cursor:default"><div class="t">${esc(x.nome)}<small>firma del docente in archivio: ${x.firma ? 'sì (simulata)' : 'no'} · compare da sola su registro e attestato</small></div>${g ? `<select class="campo" data-doc-ruolo="${x.id}" style="width:auto">${['Docente', 'Co-docente', 'Tutor', 'Istruttore pratico'].map(r => `<option ${r === x.ruolo ? 'selected' : ''}>${r}</option>`).join('')}</select>` : `<span class="pill gr">${esc(x.ruolo)}</span>`}</div>`).join('')}</div>
+  <div class="zona">${(D.fz.docenti || []).map(x => `<div class="riga" style="cursor:default"><div class="t">${esc(x.nome)}<small>firma del docente in archivio: ${x.firma ? 'sì (simulata)' : 'no'} · compare da sola su registro e attestato</small></div>${g ? `<button type="button" class="btn sm" data-doc-firma="${x.id}">✍️ ${x.firma ? 'Rifai la firma' : 'Firma'}</button>` : ''}${g ? `<select class="campo" data-doc-ruolo="${x.id}" style="width:auto">${['Docente', 'Co-docente', 'Tutor', 'Istruttore pratico'].map(r => `<option ${r === x.ruolo ? 'selected' : ''}>${r}</option>`).join('')}</select>` : `<span class="pill gr">${esc(x.ruolo)}</span>`}</div>`).join('')}</div>
   <h2>📚 Catalogo dei corsi <span class="c">${D.fz.catalogo.length}${g ? ' · tocca per modificare' : ''}</span></h2>
   <div class="zona">${D.fz.catalogo.map(c => `<div class="riga" ${g ? `data-cat="${c.id}"` : 'style="cursor:default"'}><div class="t">${esc(c.nome)}<small>${c.ore} ore · attestato valido ${mesiTesto(c.mesi)} · ${da.filter(e => e.corso === c.id).length === 1 ? '1 edizione' : da.filter(e => e.corso === c.id).length + ' edizioni'} in programma</small></div><span class="pill gr">${c.ore} h</span></div>`).join('')}</div>
   ${fatti.length ? `<h2>✅ Corsi conclusi <span class="c">${fatti.length}</span></h2><div class="zona">${fatti.map(rigaEd).join('')}</div>` : ''}`;
@@ -3990,11 +3997,27 @@ function fzTest(){
     ${g ? `<button class="btn sm" data-grad="${e.id}">+ Inserisci una scheda</button>` : ''}</div>
     ${gr.length ? VOCI_GRAD.map((v, k) => { const m = gr.reduce((t, s) => t + s.voti[k], 0) / gr.length; return `<div style="margin:6px 0"><small style="color:var(--muted)">${esc(v)}</small><div class="prog" style="margin-top:3px"><i style="width:${m / 5 * 100}%"></i></div></div>`; }).join('') : '<p class="vuoto">Nessuna scheda ancora: si compila a fine corso, sul tablet o dal telefono.</p>'}</div>`;
 }
+// fattura del corso di un attestato: si consegna dopo il saldo
+function fatturaAttestato(a){
+  const k = (a.ed || '') + '|' + a.cliente, pra = (D.fz.pratiche || {})[k];
+  if (pra) { const fs = pra.fatture.map(i => D.fatture.find(f => f.id === i)).filter(Boolean), res = statoPratica(k).res;
+    return {n: fs.map(f => f.n).join(' + '), incassato: res < 0.01 && fs.length > 0 && fs.every(f => f.incassato), residuo: res}; }
+  const id = (D.fz.fatturati || {})[k]; return id ? D.fatture.find(f => f.id === id) : null;
+}
+function mandaAttestato(a){
+  a._a.inviato = tra(0);
+  D.fz.posta.unshift({id: nuovoId('m'), cart: 'out', mod: 'formazione', data: tra(0), cliente: a.cliente, oggetto: `Attestato · ${a.persona} · ${nomeCorso(a.corso)}`, testo: `${saluto(refDi(a.cliente))},\nin allegato l'attestato di ${a.persona} per il corso «${nomeCorso(a.corso)}», valido fino al ${bella(a.scade)}.\nMasterfire Academy`, letta: true, allegato: `Attestato ${a.num}.pdf`});
+  storiaCl(a.cliente, `🎓 Attestato ${a.num} di ${a.persona} mandato (simulato) a ${refDi(a.cliente)}`);
+}
+// pronti = non ancora mandati, non sospesi, non scaduti, fattura incassata (o eccezione già motivata)
+const attDaMandare = () => { const vivi = new Set(attAttivi().map(a => a.id)); return attX().filter(a => vivi.has(a.id) && !a.inviato && !a._a.inviato && !a._a.sospeso && giorni(a.scade) >= 0 && (a._a.eccezione || (fatturaAttestato(a) || {}).incassato)); };
 function fzAttestati(){
   const g = gestFz(), tutti = attX(), attivi = new Set(attAttivi().map(a => a.id)), sc = attInScad(), scaduti = sc.filter(a => giorni(a.scade) < 0);
   const lista = (FZF === 'scad' ? sc : FZF === 'scaduti' ? scaduti : tutti.slice().sort((a, b) => b.emesso.localeCompare(a.emesso)));
   const F = [['tutti', 'Tutti', tutti.length], ['scad', 'In scadenza o scaduti', sc.length], ['scaduti', 'Già scaduti', scaduti.length]];
   return `${sc.length ? `<div class="card rit" style="cursor:default"><div class="ico">⏰</div><div class="t"><b>${sc.length} attestati da rinnovare</b><div class="s">${scaduti.length} scaduti · ${sc.length - scaduti.length} entro ${sogliaAtt()} giorni · ${[...new Set(sc.map(a => a.cliente))].join(', ')}</div></div></div>` : ''}
+  ${g && attDaMandare().length ? `<button class="btn rosso full" data-att-tutti style="margin-bottom:8px">📤 Manda gli attestati pronti (${attDaMandare().length}) · simulato</button>` : ''}
+  ${g ? (() => { const n = tutti.filter(a => attivi.has(a.id) && giorni(a.scade) >= 0 && !a.inviato && !a._a.inviato).length - attDaMandare().length; return n > 0 ? `<p class="vuoto">${n} ${n === 1 ? 'attestato non mandato aspetta' : 'attestati non mandati aspettano'} la fattura pagata (o un'eccezione motivata dalla sua scheda).</p>` : ''; })() : ''}
   <div class="row" style="margin:4px 0 6px">${tutti.length ? `<button class="btn rosso sm" data-att-fz="${(lista[0] || tutti[0]).id}">🎓 Generatore di attestati</button>` : ''}<small style="color:var(--muted)">scegli un attestato dall'elenco, poi modello, logo e anteprima</small></div>
   <div class="chips" style="margin:6px 0 10px">${F.map(([k, t, n]) => `<button data-attf="${k}" class="${FZF === k ? 'on' : ''}">${t} <small>${n}</small></button>`).join('')}</div>
   <div class="zona">${lista.map(a => `<div class="riga" data-att-fz="${a.id}"><div class="t"><b>${esc(a.persona)}</b> · ${esc(nomeCorso(a.corso))}<small>${esc(a.num)} · ${esc(a.cliente)} · emesso il ${bella(a.emesso)} · scade il ${bella(a.scade)}</small></div>
@@ -4569,6 +4592,13 @@ function collegaFz(root){
   on('[data-pr]', e => { const [id, pid, d, k] = e.dataset.pr.split('|'), ed = edDi(id), i = ed.iscritti.find(x => x.pid === pid), f = i.pres[d] = i.pres[d] || {};
     if (ed.chiusa && f[k]) { apriRettifica(id, pid, d, k); return; }   // a registro chiuso una firma non si toglie in silenzio
     f[k] = !f[k]; salvaRidisegna(); });
+  root.querySelectorAll('[data-doc-firma]').forEach(b => b.onclick = () => { const d = D.fz.docenti.find(x => x.id === b.dataset.docFirma); if (!d) return;
+    const dl = dialogo(`✍️ Firma di ${esc(d.nome)}`, '<p class="vuoto">Il docente firma col dito qui sotto. La firma compare poi da sola sul registro e sull\'attestato.</p><canvas class="firma" id="docFirma"></canvas><div class="row" style="justify-content:space-between;margin-top:8px"><button type="button" class="btn gh sm" id="docCanc">Cancella</button><button type="button" class="btn rosso" id="docOk">Salva la firma</button></div>');
+    const st = {img: null, min: 40}, pad = firmaPad(dl.querySelector('#docFirma'), st);
+    dl.querySelector('#docCanc').onclick = () => pad.pulisci();
+    dl.querySelector('#docOk').onclick = () => { if (!st.img) { toast('Manca la firma: serve un tratto col dito'); return; } d.firma = st.img; salva(); dl.close(); toast('Firma del docente salvata'); ridisegna(); }; });
+  on('[data-att-tutti]', () => { const pronti = attDaMandare(); if (!pronti.length) return;
+    pronti.forEach(mandaAttestato); salva(); toast(`${pronti.length} ${pronti.length === 1 ? 'attestato mandato' : 'attestati mandati'} ai clienti (invio simulato)`); disegna(); });
   root.querySelectorAll('[data-doc-ruolo]').forEach(sel => sel.onchange = () => { const d = D.fz.docenti.find(x => x.id === sel.dataset.docRuolo); if (d) { d.ruolo = sel.value; salva(); toast('Ruolo del docente salvato'); } });
   on('[data-ffz]', b => apriBozzaFattura(b.dataset.ffz));
   on('[data-lib]', b => { const [id, pid] = b.dataset.lib.split('|'), i = edDi(id).iscritti.find(x => x.pid === pid); i.lib = !i.lib; salvaRidisegna(); });
@@ -4729,7 +4759,7 @@ function apriCreaGiro(o = {}){
     dlg.innerHTML = `<div class="dh"><b>${g ? 'Aggiungi tappe al giro' : 'Nuovo giro'} · ${esc(ZONE[st.zona])}</b><button class="x" data-chiudi>×</button></div>
     <div class="db">
       <span class="lbl" style="margin-top:0">1 · Giro</span><div class="chips" style="margin:0"><button type="button" data-gg-sel="" class="${g ? '' : 'on'}">Nuovo giro</button>${giri.map(x => `<button type="button" data-gg-sel="${x.gid}" class="${x.gid === st.gid ? 'on' : ''}">Aggiungi a ${esc(x.tecnico)} · ${bella(x.data)} ${x.ora} <small>${x.tappe.length} ${x.tappe.length === 1 ? 'tappa' : 'tappe'}</small></button>`).join('')}</div>
-      <span class="lbl">2 · Zona</span><div class="chips" style="margin:0">${Object.keys(ZONE).map(z => `<button type="button" data-zg="${z}" class="${z === st.zona ? 'on' : ''}">${esc(ZONE[z])} <small>${sediDaGiro(z).length} da fare</small></button>`).join('')}</div>
+      ${sedeO ? `<span class="lbl">2 · Cliente</span><p style="margin:0"><b>${esc(sedeO.cliente)}</b> · ${esc(sedeO.comune)}. Più sotto può aggiungere altri clienti della stessa zona (${esc(ZONE[sedeO.zona])}).</p>` : `<span class="lbl">2 · Dove si va</span><p class="vuoto" style="margin:0 0 6px">La zona raccoglie i clienti vicini, così il tecnico fa meno strada.</p><div class="chips" style="margin:0">${Object.keys(ZONE).map(z => `<button type="button" data-zg="${z}" class="${z === st.zona ? 'on' : ''}">${esc(ZONE[z])} <small>${sediDaGiro(z).length} da fare</small></button>`).join('')}</div>`}
       ${g ? `<p style="margin:10px 0 4px">Il giro è di <b>${esc(g.tecnico)}</b>, ${lunga(g.data)}: ${g.tappe.map(s => `${s.giro.ora} ${esc(s.cliente)}`).join(' · ')}.</p>
         <label class="tutta" style="display:block">Le tappe nuove partono alle <select class="campo" id="gOra">${oreAgg.map(f => `<option ${f === st.ora ? 'selected' : ''}>${f}</option>`).join('')}</select></label>` : htmlScelta(st)}
       ${impegniHtml(st.tecnico, st.data)}
