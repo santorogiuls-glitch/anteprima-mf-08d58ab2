@@ -5247,7 +5247,10 @@ function collegaSerie(root){
   const rp = root.querySelector('#reperibile'); if (rp) rp.onchange = () => { D.reperibile = rp.value; salva(); toast('Reperibile: ' + rp.value); };
 }
 
-try { D = JSON.parse(localStorage.getItem(KEY)) || semina(); } catch(e) { D = semina(); }
+// quando cambiano i dati di esempio si alza il numero: chi aveva la demo salvata la ritrova nuova, senza fare niente (15/12)
+const VERSIONE_DATI = 2;
+try { const s = JSON.parse(localStorage.getItem(KEY)); D = s && s.ver === VERSIONE_DATI ? s : semina(); } catch(e) { D = semina(); }
+D.ver = VERSIONE_DATI;
 // chi aveva gia' aperto la demo non perde i suoi dati: si aggiungono solo i pezzi nuovi
 if (!D.regole) D.regole = JSON.parse(JSON.stringify(REGOLE_BASE));
 if (!D.verbali) D.verbali = [];
