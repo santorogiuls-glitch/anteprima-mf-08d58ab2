@@ -577,6 +577,8 @@ body main{padding-bottom:30px}
 .tre-dash{display:grid;gap:12px;margin-top:10px}.tre-dash>.zona{margin:0;min-width:0}
 @media(min-width:1100px){.tre-dash{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:12px 0}}
 .gr-col{display:flex;align-items:flex-end;gap:8px;height:150px}.gr-col>div{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
+.gr-col .pila{width:70%;min-height:2px;max-height:calc(100% - 38px);display:flex;flex-direction:column;gap:2px;border-radius:6px 6px 0 0;overflow:hidden;flex:none}.gr-col u{display:block;min-height:3px;text-decoration:none}
+.gr-ft .service{background:#d7261e}.gr-ft .formazione{background:#2364c9}.gr-leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:2px 0 8px;font-size:13px}.gr-leg s{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;text-decoration:none}
 .gr-col i{width:70%;min-height:2px;border-radius:6px 6px 0 0;background:linear-gradient(var(--rosso),#f08c1a);flex:none;max-height:calc(100% - 38px)}.gr-col em{font-style:normal;font-size:12px;font-weight:800}.gr-col small{font-size:12px;color:var(--muted)}
 .pallino{width:9px;height:9px;border-radius:50%;background:var(--giallo);flex:none}.pallino.rosso{background:var(--rosso)}
 .verb-grande{font-size:18px;padding:16px;margin:8px 0 4px}
@@ -797,7 +799,7 @@ const ZONE = {gp: 'Genova Ponente', rp: 'Riviera di Ponente', bp: 'Basso Piemont
 const TECNICI = ['Davide', 'Simone', 'Luca', 'Andrea'];  // inventati
 // le utenze chieste da Masterfire: ognuno vede il suo. Titolare tutto; amministrazione soldi e carte; responsabile tecnico
 // i tecnici, i giri e le scadenze (senza prezzi); i tecnici il loro lavoro (senza prezzi)
-const UTENTI = [{id: 'tit', nome: 'Titolare', ico: '', chi: 'Titolare · vede tutto', cosa: 'Vede tutto: lavoro, squadre, corsi, fatture, posta e numeri'},
+const UTENTI = [{id: 'tit', nome: 'Alessandro', ico: '', chi: 'Titolare · vede tutto', cosa: 'Vede tutto: lavoro, squadre, corsi, fatture, posta e numeri'},
   {id: 'amm', nome: 'Tiziana', ico: '🧾', chi: 'Segreteria e amministrazione', cosa: 'Segreteria e amministrazione: fatture, formazione, moduli ai clienti e posta · vede anche i tecnici e il calendario'},
   {id: 'serv', nome: 'Gianmarco', ico: '', chi: 'Responsabile tecnico', cosa: 'Responsabile tecnico: calendario, tecnici, turni, giri e scadenze · niente prezzi'},
   {id: 'serv2', ruolo: 'serv', nome: 'Giulia', ico: '', chi: 'Responsabile tecnico', cosa: 'Responsabile tecnico: calendario, tecnici, turni, giri e scadenze · niente prezzi'},
@@ -2045,7 +2047,7 @@ function apriScheda(n, tab){
   if (!D.sedi.some(s => s.cliente === n)) return;
   if ($('#dlg').open) $('#dlg').close();
   if (SCH.n !== n) SCH.filt = 'tutto';
-  SCH.n = n; SCH.tab = tab || (SCH.n === n && $('#scheda').open ? SCH.tab : 'riepilogo');
+  SCH.n = n; SCH.tab = tab || ($('#scheda').open ? SCH.tab : MOD === 'formazione' ? 'formazione' : 'riepilogo');
   if (!$('#scheda').open) $('#scheda').showModal();
   disegnaScheda(true);
 }
@@ -2527,7 +2529,7 @@ const TOUR = [
   {so: 'Scheda del cliente', t: 'Tutto il cliente in un posto', p: '«Da fare per questo cliente» lo trova il gestionale da solo: avvisi, solleciti, documenti mancanti, corsi. Ognuno con il suo tasto.', u: 'amm', v: 'clienti', scheda: ['Supermercato Bonelli', 'riepilogo'], sel: '#scheda .pann'},
   {so: 'Scheda del cliente', t: 'Ogni lavoro finisce qui da solo', p: 'Verbali, interventi, messaggi, fatture e documenti in ordine di data. Nessuno deve copiare niente.', u: 'amm', v: 'clienti', scheda: ['Officine Meccaniche Parodi', 'lavori'], sel: '#scheda .sb .pann:last-of-type'},
   {so: 'Scheda del cliente', t: 'I documenti che servono', p: 'Cosa c\'è e cosa manca: contratto, dati fiscali, registro dei presidi, verbali, CPI con la scadenza. Si carica anche dal telefono.', u: 'amm', v: 'clienti', scheda: ['Supermercato Bonelli', 'documenti'], sel: '#scheda #schDoc'},
-  {so: 'Ora tocca a voi', t: 'Provate liberamente', p: 'In alto a destra scegliete chi siete: il Titolare, Tiziana (segreteria e amministrazione), Gianmarco o Giulia (responsabili tecnici) o un tecnico: Davide, Simone, Luca, Andrea. Quello che inserite resta su questo dispositivo.', u: 'tit', v: 'oggi', fine: true},
+  {so: 'Ora tocca a voi', t: 'Provate liberamente', p: 'In alto a destra scegliete chi siete: Alessandro (titolare), Tiziana (segreteria e amministrazione), Gianmarco o Giulia (responsabili tecnici) o un tecnico: Davide, Simone, Luca, Andrea. Quello che inserite resta su questo dispositivo.', u: 'tit', v: 'oggi', fine: true},
 ];
 let TI = -1, tourPrima = null;
 const visibile = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
@@ -2550,7 +2552,7 @@ function anello(){
   if (!ring.matches(':popover-open')) { ring.showPopover(); if (TCARD.matches(':popover-open')) { TCARD.hidePopover(); TCARD.showPopover(); } }
 }
 function vaiTour(i){
-  if (!vedeSoldi() && TI < 0) return;  // la presentazione mostra anche le pagine dell'ufficio con gli importi: parte solo da Titolare e Tiziana
+  if (!vedeSoldi() && TI < 0) return;  // la presentazione mostra anche le pagine dell'ufficio con gli importi: parte solo da Alessandro e Tiziana
   if (!TRING) { TRING = $('#tourRing'); TCARD = $('#tourCard'); }
   if (TI < 0) { tourPrima = {u: D.utente, v: vista, dp: D.dispo}; D.dispo = 'classica'; clearInterval(tourTimer); tourTimer = setInterval(assicura, 300); }
   TI = Math.max(0, Math.min(TOUR.length - 1, i)); const st = TOUR[TI];
@@ -3867,7 +3869,18 @@ function semFormazione(){
   const inviati = [
     {id: 'i1', data: tra(-6), cliente: 'Logistica Novese', modulo: 'iscr', oggetto: 'Scheda di iscrizione · Carrelli elevatori'},
     {id: 'i2', data: tra(-3), cliente: 'Hotel Lungomare', modulo: 'dati', oggetto: 'Dati dei partecipanti · Primo soccorso'}];
-  return {catalogo: A, persone: P, edizioni: E, attestati, richieste, posta, inviati, gradimento: {e8: [{voti: [5, 4, 5, 4, 5, 5, 5, 4], nota: ''}]}, cnt};
+  // storia dei corsi per far vedere un po' di tutto (Giulia 15/12): conclusi e in corso, pagati e da pagare. Tutto inventato.
+  const fatturati = {};
+  [['f1', 'lav', -150, 'Logistica Novese', ['pe5', 'pe6', 'pe7', 'pe8'], true], ['f2', 'car', -115, 'Officine Meccaniche Parodi', ['pe1', 'pe2'], true],
+    ['f3', 'lav', -80, 'Hotel Lungomare', ['pe10', 'pe11', 'pe12'], true], ['f4', 'ps', -45, 'Logistica Novese', ['pe5', 'pe6'], false],
+    ['f5', 'ple', -12, 'Officine Meccaniche Parodi', ['pe2', 'pe3'], false], ['f6', 'aia', -33, 'Supermercato Bonelli', ['pe13', 'pe14'], false]]
+    .forEach(([id, corso, g, cliente, chi, inviati_]) => { const e = ed(id, corso, [feriale(g)], corso === 'ps' ? 'Elisa' : corso === 'aia' ? 'Marco' : 'Sandro', 12, chi, {chiusa: true});
+      chi.forEach(pid => { firma(e, pid); e.iscritti.find(i => i.pid === pid).test = {ok: 5, tot: 5};
+        attestati.push({id: 'a' + (++cnt.att), num: `ATT-${e.giorni[0].slice(2, 4)}-${pad(cnt.att, 4)}`, pid, corso, ed: id, emesso: e.giorni[0], scade: piuMesi(e.giorni[0], mesiDi(corso)), proposto: null, ...(inviati_ ? {inviato: e.giorni[0]} : {})}); });
+      E.push(e); });
+  E.push(ed('f7', 'spc', [tra(-1), tra(0)], 'Sandro', 8, ['pe7', 'pe8']));   // corso in corso
+  ['pe7', 'pe8'].forEach(pid => firma(E[E.length - 1], pid, false));
+  return {catalogo: A, persone: P, edizioni: E, fatturati, attestati, richieste, posta, inviati, gradimento: {e8: [{voti: [5, 4, 5, 4, 5, 5, 5, 4], nota: ''}]}, cnt};
 }
 
 // ---------- chi può fare cosa ----------
@@ -4881,8 +4894,14 @@ const scadenzeAzienda = () => [
   ...attAttivi().map(a => ({tipo: 'Attestato', cosa: nomeCorso(a.corso), chi: `${a.persona} · ${a.cliente}`, data: a.scade, attr: 'data-fzvai="attestati" data-f="scad"'})),
 ].sort((a, b) => a.data.localeCompare(b.data));
 const urgenti = l => { const n = l.filter(r => r.urgente).length; return `${n} ${n === 1 ? 'urgente' : 'urgenti'}`; };
-const graficoFatturato = () => { const dati = mesi6(-5).map(([m, e]) => { const t = D.fatture.filter(f => f.data.startsWith(m)).reduce((x, f) => x + (+f.importo || 0), 0); return [e, t, Math.round(t).toLocaleString('it-IT', {useGrouping: 'always'})]; });
-  return grafico('💶 Fatturato · ultimi 6 mesi (€)', dati, 'Imponibile delle fatture di esempio.'); };
+// fatturato a due colori, Service e Formazione (Giulia 15/12)
+const graficoFatturato = () => { const euroT = n => Math.round(n).toLocaleString('it-IT', {useGrouping: 'always'});
+  const dati = mesi6(-5).map(([m, e]) => { const v = {service: 0, formazione: 0}; D.fatture.filter(f => f.data.startsWith(m)).forEach(f => v[modFt(f)] += +f.importo || 0); return {e, ...v, t: v.service + v.formazione}; });
+  const max = Math.max(1, ...dati.map(d => d.t)), somma6 = k => euroT(dati.reduce((x, d) => x + d[k], 0));
+  return `<div class="zona gr-b gr-ft"><div class="h"><b>💶 Fatturato · ultimi 6 mesi (€)</b></div>
+    <div class="gr-leg"><span><s class="service"></s>Service <b>${somma6('service')}</b></span><span><s class="formazione"></s>Formazione <b>${somma6('formazione')}</b></span></div>
+    <div class="gr-col">${dati.map(d => `<div><em>${euroT(d.t)}</em><span class="pila" style="height:${Math.round(d.t / max * 100)}%" title="${d.e}: Service ${euroT(d.service)} €, Formazione ${euroT(d.formazione)} €">${['formazione', 'service'].map(k => d[k] ? `<u class="${k}" style="flex:${d[k]}"></u>` : '').join('')}</span><small>${d.e}</small></div>`).join('')}</div>
+    <p class="vuoto">Imponibile delle fatture di esempio.</p></div>`; };
 const somma = l => euro(l.reduce((t, f) => t + totIva(f), 0));
 const riquadroSoldi = () => !vedeSoldi() ? '' : conMod(modSoldi(), () => { const di = daIncassare(), sc = scadute();
   return `<div class="zona"><div class="h"><b>💶 Contabilità</b></div><div class="riga" data-vai="fatture"><div class="t">Da fatturare<small>${dfMod().testo}</small></div><b>${euro(dfMod().tot)}</b></div>
@@ -4892,7 +4911,9 @@ const riquadroSoldi = () => !vedeSoldi() ? '' : conMod(modSoldi(), () => { const
 // ---------- DASHBOARD generale (la casa): per l'ufficio; il tecnico ha il suo giro ----------
 function vOggi(){
   if (utente().tecnico) return vOggiTecnico() + piede();
-  if (dispo() !== 'classica') return ({plancia: vPlancia, flusso: vFlusso, giornata: vGiornata, registro: vRegistro, essenziale: vEssenziale})[dispo()]() + (dispo() === 'plancia' ? '' : piede());
+  // le altre disposizioni tengono anche Formazione e Posta, come la classica
+  if (dispo() !== 'classica') return ({plancia: vPlancia, flusso: vFlusso, giornata: vGiornata, registro: vRegistro, essenziale: vEssenziale})[dispo()]() + secForCorso()
+    + (haPosta() ? `<div class="card" data-vai="posta"><div class="ico">📬</div><div class="t"><b>Posta: ${nonLette()} da leggere</b></div></div>` : '') + (dispo() === 'plancia' ? '' : piede());
   const nuovi = [['giro', 'Nuovo giro'], ['rich', 'Richiesta'], ['app', 'Appuntamento'], ['cliente', 'Cliente']];
   const d = tra(0), inGiro = TECNICI.filter(t => tappeDi(t, d).length || appDi(t, d).length), rq = richiesteAperte();
   const tessere = [tessera('Richieste dei clienti', rq.length, urgenti(rq), 'data-int-vai="richieste"', rq.some(r => r.urgente) ? 'rosso' : ''),
@@ -5283,6 +5304,13 @@ if (!D.fatture) {
     ft(211, 'Logistica Novese', 'Canone di manutenzione · 2° semestre', tra(-12), 1450, null)].filter(Boolean);
   const f2 = D.fineLavori.find(f => f.fattura && f.stato === 'fatturato');
   if (f2) D.fatture.push({id: 'ft212', n: f2.fattura, cliente: f2.cliente, sede: f2.sede, cosa: `${f2.tipo}`, data: f2.data, scade: piuGiorni(f2.data, 30), importo: totFL(f2), incassato: tra(-1), solleciti: [], fl: f2.id});
+  // fatture dei corsi conclusi (esempi), per il grafico a due colori e gli attestati
+  [['f1', 199, 'Logistica Novese', 'Formazione generale dei lavoratori', 4, 240, true], ['f2', 200, 'Officine Meccaniche Parodi', 'Carrelli elevatori', 2, 360, true],
+    ['f3', 202, 'Hotel Lungomare', 'Formazione generale dei lavoratori', 3, 180, true], ['f4', 204, 'Logistica Novese', 'Primo soccorso', 2, 320, true],
+    ['f6', 207, 'Supermercato Bonelli', 'Addetto antincendio', 2, 300, false], ['f5', 201, 'Officine Meccaniche Parodi', 'Piattaforme di lavoro elevabili', 2, 280, false]]
+    .forEach(([ed, n, cliente, corso, q, importo, pagata]) => { const e = D.fz.edizioni.find(x => x.id === ed), s = D.sedi.find(x => x.cliente === cliente); if (!e || !s) return;
+      const data = e.giorni[0]; D.fatture.push({id: 'ft' + n, n: `FT ${n}/${a}`, cliente, sede: s.id, cosa: `Corso ${corso} · ${q} partecipanti`, data, scade: piuGiorni(data, 30), importo, incassato: pagata ? piuGiorni(data, 8) : null, solleciti: [], mod: 'formazione'});
+      (D.fz.fatturati = D.fz.fatturati || {})[ed + '|' + cliente] = 'ft' + n; });
   D.numFattura = 213;
 }
 // non conformità → preventivo → approvazione del cliente dal portale; richieste dal portale; recensioni
